@@ -1,0 +1,706 @@
+[
+  {
+    "seed": {
+      "scene": "alpha-grip",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": 1,
+        "F": 2,
+        "V": 1,
+        "b": 1,
+        "r": 3,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 2,
+        "mW": 2,
+        "xC": 2
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 1,
+          "q": "1/2"
+        },
+        "check": {
+          "result.rope.grip": "GRIP",
+          "result.rope.demand.C": 3,
+          "result.rope.demand.W": 1,
+          "result.rope.tension.C": 3,
+          "result.rope.tension.W": 1,
+          "result.rope.delivered": "1/2",
+          "result.rope.slip": 0,
+          "result.frames.C.actual.x": "3/2",
+          "result.frames.W.actual.x": "5/2",
+          "result.rope.extension.C": 0,
+          "result.rope.extension.W": 1
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "rope-grip",
+      "mode": "rope",
+      "rule_version": 1,
+      "seed": {
+        "r": 3,
+        "eC": 0,
+        "eW": 0
+      }
+    },
+    "events": [
+      {
+        "op": "rope",
+        "data": {
+          "mC": 2,
+          "mW": 2,
+          "u": 1,
+          "q": "1/2",
+          "dC": "-1/2",
+          "dW": "1/2"
+        },
+        "check": {
+          "result.rope.grip": "GRIP",
+          "result.rope.tension.C": 3,
+          "result.rope.tension.W": 1,
+          "result.rope.extension.C": 0,
+          "result.rope.extension.W": 1
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "beta-normal",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": 1,
+        "F": 2,
+        "V": 1,
+        "b": "1/4",
+        "r": 1,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 4,
+        "mW": 1,
+        "xC": 1
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.tension.C": 1,
+          "result.tension.W": 1,
+          "result.frames.C.actual.v": "3/4",
+          "result.frames.W.actual.v": 0,
+          "result.status": "RUNNING"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "gamma-full",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": 1,
+        "F": 2,
+        "V": 1,
+        "b": 1,
+        "r": 1,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 4,
+        "mW": 1,
+        "xC": "7/2"
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.energy.C.K": "9/8",
+          "result.energy.C.E_buffer": "9/8",
+          "result.energy.C.E_end": 0,
+          "result.energy.C.compression": "9/16",
+          "result.energy.C.reason": "CONTACT",
+          "result.frames.C.candidate.x": "17/4",
+          "result.frames.C.actual.x": "73/16",
+          "result.frames.C.actual.v": 0
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "safety-full",
+      "mode": "safety",
+      "rule_version": 1,
+      "seed": {
+        "V": "3/4",
+        "L": 1,
+        "F": 2
+      }
+    },
+    "events": [
+      {
+        "op": "safety",
+        "data": {
+          "mC": 4,
+          "vC": "3/4",
+          "vW": 0,
+          "contact": true
+        },
+        "check": {
+          "result.energy.C.K": "9/8",
+          "result.energy.C.E_buffer": "9/8",
+          "result.energy.C.E_end": 0,
+          "result.energy.C.compression": "9/16",
+          "result.energy.C.reason": "CONTACT",
+          "result.latched": true
+        }
+      },
+      {
+        "op": "safety-release",
+        "data": {},
+        "check": {},
+        "error": "PRECONDITION"
+      },
+      {
+        "op": "safety",
+        "data": {
+          "mC": 4,
+          "vC": 0,
+          "vW": 0,
+          "contact": false
+        },
+        "check": {}
+      },
+      {
+        "op": "safety-release",
+        "data": {},
+        "check": {
+          "state.core.compression": 0,
+          "state.latch.latched": false,
+          "state.core.end_total": 0
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "bodies-normal",
+      "mode": "bodies",
+      "rule_version": 1,
+      "seed": {
+        "mC": 2,
+        "mW": 2,
+        "xC": 2,
+        "xW": 2,
+        "B": 4,
+        "H": 8,
+        "b": 1
+      }
+    },
+    "events": [
+      {
+        "op": "bodies",
+        "data": {
+          "action": "drive",
+          "TC": 3,
+          "TW": 1
+        },
+        "check": {
+          "result.frames.C.candidate.x": "3/2",
+          "result.frames.C.actual.x": "3/2",
+          "result.frames.C.actual.v": "-1/2",
+          "result.frames.W.actual.x": "5/2"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "alpha-slip",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": 1,
+        "F": 2,
+        "V": 1,
+        "b": 1,
+        "r": 1,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 2,
+        "mW": 2,
+        "xC": 2
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 1,
+          "q": "1/2"
+        },
+        "check": {
+          "result.rope.grip": "SLIP",
+          "result.rope.demand.C": 3,
+          "result.rope.demand.W": 1,
+          "result.rope.tension.C": 1,
+          "result.rope.tension.W": 1,
+          "result.rope.delivered": 0,
+          "result.rope.slip": "5/2",
+          "result.frames.C.actual.x": "5/2",
+          "result.frames.W.actual.x": "5/2",
+          "result.rope.extension.C": "1/2",
+          "result.rope.extension.W": "1/2"
+        }
+      },
+      {
+        "op": "trip",
+        "data": {},
+        "check": {
+          "result.status": "BRAKING"
+        }
+      },
+      {
+        "op": "advance",
+        "data": {},
+        "check": {
+          "result.status": "HELD",
+          "result.frames.C.actual.x": "5/2",
+          "result.frames.W.actual.x": "5/2",
+          "result.frames.C.actual.v": 0,
+          "result.frames.W.actual.v": 0
+        }
+      },
+      {
+        "op": "probe",
+        "data": {},
+        "check": {},
+        "error": "PRECONDITION"
+      },
+      {
+        "op": "reindex",
+        "data": {
+          "aC": "5/2",
+          "aW": "5/2"
+        },
+        "check": {
+          "state.segments.C.extension": 0,
+          "state.segments.W.extension": 0
+        }
+      },
+      {
+        "op": "probe",
+        "data": {},
+        "check": {
+          "result.credential.tension.C": 2,
+          "result.credential.tension.W": 2,
+          "result.candidate.C.v": 0,
+          "result.candidate.W.v": 0
+        }
+      },
+      {
+        "op": "reset",
+        "data": {},
+        "check": {
+          "result.status": "RUNNING"
+        }
+      },
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.frames.C.actual.x": "5/2",
+          "result.frames.W.actual.x": "5/2",
+          "result.rope.slip_total": "5/2"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "rope-slip",
+      "mode": "rope",
+      "rule_version": 1,
+      "seed": {
+        "r": 1,
+        "eC": 0,
+        "eW": 0
+      }
+    },
+    "events": [
+      {
+        "op": "rope",
+        "data": {
+          "mC": 2,
+          "mW": 2,
+          "u": 1,
+          "q": "1/2",
+          "dC": "1/2",
+          "dW": "1/2"
+        },
+        "check": {
+          "result.rope.grip": "SLIP",
+          "result.rope.tension.C": 1,
+          "result.rope.tension.W": 1,
+          "result.rope.extension.C": "1/2",
+          "result.rope.extension.W": "1/2"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "beta-limit",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": 1,
+        "F": 2,
+        "V": "3/4",
+        "b": "1/4",
+        "r": 1,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 4,
+        "mW": 1,
+        "xC": 1
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.tension.C": 1,
+          "result.tension.W": 1,
+          "result.frames.C.actual.v": "3/4",
+          "result.frames.W.actual.v": 0,
+          "result.status": "BRAKING"
+        }
+      },
+      {
+        "op": "advance",
+        "data": {},
+        "check": {
+          "result.frames.C.actual.x": "9/4",
+          "result.frames.C.actual.v": "1/2",
+          "result.frames.W.actual.x": 2
+        }
+      },
+      {
+        "op": "load",
+        "data": {
+          "mC": 1,
+          "mW": 1
+        },
+        "check": {},
+        "error": "PRECONDITION"
+      },
+      {
+        "op": "advance",
+        "data": {},
+        "check": {
+          "result.frames.C.actual.x": "5/2",
+          "result.frames.C.actual.v": "1/4",
+          "result.frames.W.actual.x": 2
+        }
+      },
+      {
+        "op": "advance",
+        "data": {},
+        "check": {
+          "result.frames.C.actual.x": "5/2",
+          "result.frames.C.actual.v": 0,
+          "result.frames.W.actual.x": 2
+        }
+      },
+      {
+        "op": "load",
+        "data": {
+          "mC": 1,
+          "mW": 1
+        },
+        "check": {}
+      },
+      {
+        "op": "reindex",
+        "data": {
+          "aC": "5/2",
+          "aW": 2
+        },
+        "check": {
+          "state.segments.C.extension": 0,
+          "state.segments.W.extension": 0
+        }
+      },
+      {
+        "op": "probe",
+        "data": {},
+        "check": {
+          "result.credential.tension.C": 1,
+          "result.credential.tension.W": 1,
+          "result.candidate.C.v": 0,
+          "result.candidate.W.v": 0
+        }
+      },
+      {
+        "op": "reset",
+        "data": {},
+        "check": {
+          "result.status": "RUNNING"
+        }
+      },
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.frames.C.actual.x": "5/2",
+          "state.joint.generation": 1
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "gamma-short",
+      "mode": "joint",
+      "rule_version": 1,
+      "seed": {
+        "B": 4,
+        "H": 8,
+        "L": "1/4",
+        "F": 2,
+        "V": 1,
+        "b": 1,
+        "r": 1,
+        "eC": 0,
+        "eW": 0,
+        "xW": 2,
+        "mC": 4,
+        "mW": 1,
+        "xC": "7/2"
+      }
+    },
+    "events": [
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.energy.C.K": "9/8",
+          "result.energy.C.E_buffer": "1/2",
+          "result.energy.C.E_end": "5/8",
+          "result.energy.C.compression": "1/4",
+          "result.energy.C.reason": "BOTTOM_OUT",
+          "result.frames.C.candidate.x": "17/4",
+          "result.frames.C.actual.x": "17/4",
+          "result.frames.C.actual.v": 0
+        },
+        "interrupt": true,
+        "retry": true
+      },
+      {
+        "op": "release",
+        "data": {},
+        "check": {},
+        "error": "PRECONDITION"
+      },
+      {
+        "op": "jog",
+        "data": {
+          "xC": 3
+        },
+        "check": {}
+      },
+      {
+        "op": "release",
+        "data": {},
+        "check": {
+          "state.core.compression": 0
+        }
+      },
+      {
+        "op": "load",
+        "data": {
+          "mC": 1,
+          "mW": 1
+        },
+        "check": {}
+      },
+      {
+        "op": "reindex",
+        "data": {
+          "aC": 3,
+          "aW": 2
+        },
+        "check": {
+          "state.segments.C.extension": 0,
+          "state.segments.W.extension": 0
+        }
+      },
+      {
+        "op": "probe",
+        "data": {},
+        "check": {
+          "result.credential.tension.C": 1,
+          "result.credential.tension.W": 1,
+          "result.candidate.C.v": 0,
+          "result.candidate.W.v": 0
+        }
+      },
+      {
+        "op": "reset",
+        "data": {},
+        "check": {
+          "result.status": "RUNNING"
+        }
+      },
+      {
+        "op": "step",
+        "data": {
+          "u": 0,
+          "q": 0
+        },
+        "check": {
+          "result.frames.C.actual.x": 3,
+          "state.core.buffer_total": "1/2",
+          "state.core.end_total": "5/8"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "safety-short",
+      "mode": "safety",
+      "rule_version": 1,
+      "seed": {
+        "V": "3/4",
+        "L": "1/4",
+        "F": 2
+      }
+    },
+    "events": [
+      {
+        "op": "safety",
+        "data": {
+          "mC": 4,
+          "vC": "3/4",
+          "vW": 0,
+          "contact": true
+        },
+        "check": {
+          "result.energy.C.K": "9/8",
+          "result.energy.C.E_buffer": "1/2",
+          "result.energy.C.E_end": "5/8",
+          "result.energy.C.compression": "1/4",
+          "result.energy.C.reason": "BOTTOM_OUT",
+          "result.latched": true
+        }
+      },
+      {
+        "op": "safety-release",
+        "data": {},
+        "check": {},
+        "error": "PRECONDITION"
+      },
+      {
+        "op": "safety",
+        "data": {
+          "mC": 4,
+          "vC": 0,
+          "vW": 0,
+          "contact": false
+        },
+        "check": {}
+      },
+      {
+        "op": "safety-release",
+        "data": {},
+        "check": {
+          "state.core.compression": 0,
+          "state.latch.latched": false,
+          "state.core.end_total": "5/8"
+        }
+      }
+    ]
+  },
+  {
+    "seed": {
+      "scene": "bodies-stop",
+      "mode": "bodies",
+      "rule_version": 1,
+      "seed": {
+        "mC": 4,
+        "mW": 1,
+        "xC": "7/2",
+        "xW": 2,
+        "B": 4,
+        "H": 8,
+        "b": 1
+      }
+    },
+    "events": [
+      {
+        "op": "bodies",
+        "data": {
+          "action": "drive",
+          "TC": 1,
+          "TW": 1
+        },
+        "check": {
+          "result.frames.C.candidate.x": "17/4",
+          "result.frames.C.actual.x": 4,
+          "result.frames.C.actual.v": 0,
+          "result.frames.W.actual.x": 2,
+          "result.energy.C.E_hard": "9/8"
+        }
+      }
+    ]
+  }
+]
