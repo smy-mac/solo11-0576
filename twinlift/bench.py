@@ -1,5 +1,7 @@
 """Coordinates the independent domain models and joint maintenance workflow."""
-from . import bodies, rope, safety
+from fractions import Fraction
+
+from . import bodies, rope, safety, tether
 from .inputs import require
 
 
@@ -17,6 +19,10 @@ def initial(mode, data):
     if mode == 'joint':
         state['joint'] = dict(status='RUNNING', generation=0, active=False, needs_reindex=False,
                               credential=None, hard_total=0)
+        tether_seed = data.get('tether')
+        if tether_seed is not None:
+            state['tether'] = dict(enabled=True, span=tether_seed['span'],
+                                   break_impulse=tether_seed['break_impulse'], broken=False)
     return state
 
 
@@ -39,11 +45,12 @@ def motion(state, data, driving, joint=False):
     free = bodies.candidates(dual, track, tension)
     speeds = {s: value['v'] for s, value in free.items()}
     reasons = []
+    if joint and driving:
+        reasons.extend(dict(code='OVERSPEED', side=s) for s in safety.overspeed(state['latch'], speeds))
+    if joint and state.get('tether') is not None:
+        return motion_tether(state, free, entry, reasons, speeds)
     buffer = None
     if joint:
-        if driving:
-            reasons.extend(dict(code='OVERSPEED', side=s) for s in safety.overspeed(state['latch'], speeds))
-
         def buffer(mass, velocity):
             return safety.absorb(state['core'], mass, velocity)
 
@@ -63,6 +70,35 @@ def motion(state, data, driving, joint=False):
             reasons.append(dict(code='SLIP'))
         result['rope'] = rope.feedback(state['groove'], state['segments'],
                                        {s: f['displacement'] for s, f in frames.items()}, entry)
+    return result
+
+
+def motion_tether(state, free, entry, reasons, speeds):
+    """Segmented event-driven beat for a joint scene with the tether course."""
+    sim = tether.simulate(state, free)
+    frames, energy, report = sim['frames'], sim['energy'], sim['tether']
+    for record in report['contacts']:
+        if record['kind'] == 'HARD_STOP':
+            reasons.append(dict(code='HARD_STOP', side=record['side']))
+        elif record['kind'] == 'TETHER_TAUT':
+            reasons.append(dict(code='TETHER_BREAK' if record['broken'] else 'TETHER_TAUT'))
+    # The speed limit still watches the beat-start drive candidates.  A tether
+    # tautening alone (intact) is not a fault: only overspeed, an actual hard
+    # stop or a tether break opens/appends the fault generation.
+    fault_codes = {'OVERSPEED', 'HARD_STOP', 'TETHER_BREAK'}
+    triggered = any(reason['code'] in fault_codes for reason in reasons)
+    state['latch']['latest'] = dict(vC=speeds['C'], vW=speeds['W'], contact=False)
+    state['joint']['hard_total'] += sum(line.get('E_hard', 0) for line in energy.values())
+    if triggered or state['joint']['active']:
+        lock(state)
+    if entry and entry['grip'] == 'SLIP':
+        reasons.append(dict(code='SLIP'))
+    result = dict(frames=frames, energy=energy, reasons=reasons,
+                  tension=entry['tension'] if entry is not None else None, tether=report)
+    # Rope segments are updated from the two bodies' FINAL realized travel;
+    # the beat-start traction tension and delivered amount still drive this beat.
+    result['rope'] = rope.feedback(state['groove'], state['segments'],
+                                   {s: frame['displacement'] for s, frame in frames.items()}, entry)
     return result
 
 
@@ -100,6 +136,15 @@ def maintenance(op, state, data, version):
             allowed(core['compression'] > 0 and x['C'] >= bounds['C'], 'car must be pressing buffer')
             target = data['xC']
         allowed(0 < target < bounds[side], 'jog target must be strictly interior')
+        tether_cfg = state.get('tether')
+        if tether_cfg is not None and not tether_cfg.get('broken', False):
+            # The intact tether still bounds the signed relative distance xW-xC.
+            candidate_x = dict(x)
+            candidate_x[side] = target
+            span = (tether_cfg['span'] if isinstance(tether_cfg['span'], Fraction)
+                    else Fraction(tether_cfg['span']))
+            allowed(candidate_x['W'] - candidate_x['C'] <= span,
+                    'jog would stretch the intact tether beyond its span')
         dual[side]['x'] = target
         joint['needs_reindex'] = True
         return dict(side=side, before=x[side], after=target, displacement=target-x[side])

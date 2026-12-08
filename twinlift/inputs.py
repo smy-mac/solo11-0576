@@ -110,11 +110,28 @@ def seed(obj):
     require(type(obj['rule_version']) is int and obj['rule_version'] == 1, 'rule_version', 'RULE')
     mode = obj['mode']
     require(isinstance(mode, str) and mode in GROUPS, 'mode', 'MODE')
-    fields(obj['seed'], GROUPS[mode].split())
-    data = measures(obj['seed'])
+    raw_seed = obj['seed']
+    require(isinstance(raw_seed, dict), 'seed')
+    names = GROUPS[mode].split()
+    missing = set(names) - raw_seed.keys()
+    require(not missing, f'missing={sorted(missing)}')
+    extra = set(raw_seed) - set(names)
+    require(not extra or extra == {'tether'}, f'extra={sorted(extra)}')
+    if extra:
+        require(mode == 'joint', 'tether is only available in joint mode', 'MODE')
+    data = measures({key: value for key, value in raw_seed.items() if key != 'tether'})
     if mode in {'bodies', 'joint'}:
         for side, bound in [('C', 'B'), ('W', 'H')]:
             require(0 < data['x'+side] < data[bound], 'x'+side)
+    tether_raw = raw_seed.get('tether')
+    if tether_raw is not None:
+        require(isinstance(tether_raw, dict), 'tether')
+        fields(tether_raw, ['span', 'break_impulse'])
+        span = number(tether_raw['span'], 'tether.span', lower=0, open_lower=True)
+        break_impulse = number(tether_raw['break_impulse'], 'tether.break_impulse',
+                               lower=0, open_lower=True)
+        require(data['xW'] - data['xC'] <= span, 'tether.span must cover xW-xC at scene start')
+        data['tether'] = dict(span=span, break_impulse=break_impulse)
     return data
 
 
