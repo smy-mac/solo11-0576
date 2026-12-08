@@ -120,6 +120,7 @@ def seed(obj):
 
 def event(op, obj):
     require(isinstance(obj, dict), 'expected object')
+    u_range = None
     if op == 'jog':
         extra = 'axis x' if 'axis' in obj else 'xC'
         if 'axis' in obj:
@@ -129,8 +130,20 @@ def event(op, obj):
         extra = 'action TC TW' if obj['action'] == 'drive' else 'action'
     else:
         extra = EXTRA[op]
-    fields(obj, ('scene key expected_version expected_tick ' + extra).split())
-    data = measures(obj)
+    names = ('scene key expected_version expected_tick ' + extra).split()
+    if op == 'step' and 'u_range' in obj:
+        names = names + ['u_range']
+        u_range = obj['u_range']
+    fields(obj, names)
+    plain = {key: value for key, value in obj.items() if key != 'u_range'}
+    data = measures(plain)
+    if u_range is not None:
+        require(isinstance(u_range, list) and len(u_range) == 2, 'u_range must be [lo, hi]')
+        lo = number(u_range[0], 'u_range', -8, 8)
+        hi = number(u_range[1], 'u_range', -8, 8)
+        require(lo <= hi, 'u_range endpoints must be ordered')
+        require(lo <= data['u'] <= hi, 'nominal u must lie within u_range')
+        data['u_range'] = (lo, hi)
     if op == 'safety' and data['contact']:
         require(data['vC'] > 0, 'contact requires vC > 0')
     return data

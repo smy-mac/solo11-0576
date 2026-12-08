@@ -1,5 +1,5 @@
 """Coordinates the independent domain models and joint maintenance workflow."""
-from . import bodies, rope, safety
+from . import bodies, coupled, rope, safety
 from .inputs import require
 
 
@@ -171,7 +171,15 @@ def apply(mode, op, state, data, version):
     needed = 'RUNNING' if op in ('step', 'trip') else 'BRAKING' if op == 'advance' else 'HELD'
     allowed(joint['status'] == needed, f'{op} requires {needed}, current {joint["status"]}')
     if op in ('step', 'advance'):
-        result = motion(state, data, op == 'step', joint=True)
+        if op == 'step' and 'u_range' in data:
+            # New self-consistent interval settlement (twinlift/coupled.py).
+            result = coupled.settle(state, data)
+            if result['reasons'] or state['joint']['active']:
+                lock(state)
+            if result['rope'].get('grip') == 'SLIP':
+                result['reasons'].append(dict(code='SLIP'))
+        else:
+            result = motion(state, data, op == 'step', joint=True)
     elif op == 'trip':
         lock(state)
         result = dict(reasons=[dict(code='MANUAL')], actual={s: dict(b) for s, b in state['bodies'].items()})
