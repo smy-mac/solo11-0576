@@ -77,6 +77,9 @@ def number(value, key, lower=None, upper=None, integer=False, open_lower=False):
 
 GROUPS = {'rope': 'r eC eW', 'bodies': 'mC mW xC xW B H b', 'safety': 'V L F'}
 GROUPS['joint'] = ' '.join(GROUPS.values())
+# Optional joint-only integer seed parameters and their inclusive ranges.
+JOINT_OPTIONAL = {'shared_brake': (1, 4)}
+INTEGER_KEYS = {'mC', 'mW', 'expected_version', 'expected_tick', 'shared_brake'}
 EXTRA = {'step': 'u q', 'rope': 'mC mW u q dC dW', 'safety': 'mC vC vW contact',
          'load': 'mC mW', 'reindex': 'aC aW', 'trip': '', 'advance': '', 'release': '',
          'probe': '', 'reset': '', 'safety-release': ''}
@@ -86,6 +89,7 @@ BOUNDS = {'r': (1, 8), 'B': (1, 20), 'H': (1, 20), 'eC': (0, 20), 'eW': (0, 20),
           'V': (0, 4), 'L': (0, 4), 'b': (0, 4), 'F': (0, 20), 'u': (-8, 8), 'q': (-4, 4),
           'dC': (-20, 20), 'dW': (-20, 20), 'vC': (-20, 20), 'vW': (-20, 20),
           'TC': (0, 100), 'TW': (0, 100), 'mC': (1, 20), 'mW': (1, 20),
+          'shared_brake': (1, 4),
           'expected_version': (0, None), 'expected_tick': (0, None)}
 
 
@@ -98,7 +102,7 @@ def measures(obj):
             require(type(value) is bool, key)
         elif key != 'action' and key != 'axis':
             value = number(value, key, *BOUNDS.get(key, (0, None)),
-                           integer=key in {'mC', 'mW', 'expected_version', 'expected_tick'},
+                           integer=key in INTEGER_KEYS,
                            open_lower=key in {'V', 'L', 'b', 'F'})
         result[key] = value
     return result
@@ -110,8 +114,19 @@ def seed(obj):
     require(type(obj['rule_version']) is int and obj['rule_version'] == 1, 'rule_version', 'RULE')
     mode = obj['mode']
     require(isinstance(mode, str) and mode in GROUPS, 'mode', 'MODE')
-    fields(obj['seed'], GROUPS[mode].split())
-    data = measures(obj['seed'])
+    seed_data = obj['seed']
+    require(isinstance(seed_data, dict), 'seed')
+    required = GROUPS[mode].split()
+    optional = set(JOINT_OPTIONAL) if mode == 'joint' else set()
+    missing, extra = set(required) - seed_data.keys(), seed_data.keys() - set(required) - optional
+    require(not (missing or extra), f'missing={sorted(missing)}, extra={sorted(extra)}')
+    data = measures(seed_data)
+    if mode == 'joint' and 'shared_brake' in seed_data:
+        budget = seed_data['shared_brake']
+        require(type(budget) is int and not isinstance(budget, bool)
+                and JOINT_OPTIONAL['shared_brake'][0] <= budget <= JOINT_OPTIONAL['shared_brake'][1],
+                'shared_brake', 'INPUT')
+        data['shared_brake'] = budget
     if mode in {'bodies', 'joint'}:
         for side, bound in [('C', 'B'), ('W', 'H')]:
             require(0 < data['x'+side] < data[bound], 'x'+side)

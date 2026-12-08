@@ -126,7 +126,9 @@ def create(path, obj):
 
 def record(db, scene, version, result):
     groups = [(kind, result.get(kind, {})) for kind in ('frames', 'energy')]
-    groups.extend((kind, {'': result[kind]}) for kind in ('rope', 'credential', 'sample', 'reasons') if kind in result)
+    groups.extend((kind, {'': result[kind]})
+                  for kind in ('rope', 'credential', 'sample', 'reasons', 'shared_brake')
+                  if kind in result)
     db.executemany('INSERT INTO ledger VALUES(?,?,?,?,?)',
                    [(scene, version, kind, side, dump(data)) for kind, records in groups for side, data in records.items()])
 

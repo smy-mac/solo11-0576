@@ -1,5 +1,5 @@
 """Coordinates the independent domain models and joint maintenance workflow."""
-from . import bodies, rope, safety
+from . import bodies, rope, safety, shared_brake
 from .inputs import require
 
 
@@ -15,8 +15,11 @@ def initial(mode, data):
         state.update(latch=dict(V=data['V'], latched=False, latest=None),
                      core=dict(L=data['L'], F=data['F'], compression=0, buffer_total=0, end_total=0))
     if mode == 'joint':
+        budget = data.get('shared_brake')
         state['joint'] = dict(status='RUNNING', generation=0, active=False, needs_reindex=False,
-                              credential=None, hard_total=0)
+                              credential=None, hard_total=0,
+                              shared_brake=int(budget) if budget is not None else None,
+                              shared_plan=None)
     return state
 
 
@@ -24,7 +27,7 @@ def allowed(condition, blocker):
     require(condition, blocker, 'PRECONDITION')
 
 
-def motion(state, data, driving, joint=False):
+def motion(state, data, driving, joint=False, gears=None):
     dual, track = state['bodies'], state['track']
     entry = None
     tension = None
@@ -36,7 +39,12 @@ def motion(state, data, driving, joint=False):
                 state['joint']['needs_reindex'] = True
         else:
             tension = {s: data['T'+s] for s in 'CW'}
-    free = bodies.candidates(dual, track, tension)
+    if gears is not None:
+        # Registered shared-brake tick: integer tier allocations replace the
+        # per-side seed ``b`` deceleration for this one tick.
+        free = shared_brake.candidates(dual, gears)
+    else:
+        free = bodies.candidates(dual, track, tension)
     speeds = {s: value['v'] for s, value in free.items()}
     reasons = []
     buffer = None
@@ -77,6 +85,90 @@ def lock(state):
 def joint_traction(state, u, q):
     return rope.traction(state['groove'], state['segments'],
                          {s: b['m'] for s, b in state['bodies'].items()}, u, q)
+
+
+def shared_enabled(state):
+    """True for joint scenes that registered a ``shared_brake`` budget."""
+    return state.get('joint', {}).get('shared_brake') is not None
+
+
+def shared_precheck_step(state, data):
+    """Validate a shared-brake drive tick before it is booked.
+
+    Both checks must pass, otherwise the whole report is rejected (the
+    caller's transaction rolls back, so segments, latch, version and tick
+    stay unchanged):
+
+    1. every drive candidate is strictly inside its own stroke;
+    2. from the positions/velocities the tick will book (the candidates,
+       since check 1 rules out boundary realization), a complete shared
+       tier table exists for the following braking within six ticks.
+    """
+    joint, track = state['joint'], state['track']
+    entry = joint_traction(state, data['u'], data['q'])
+    free = bodies.candidates(state['bodies'], track, entry['tension'])
+    for side in 'CW':
+        position = free[side]['x']
+        bound = track['B' if side == 'C' else 'H']
+        require(0 < position < bound,
+                f'shared_brake step candidate {side}={position} is not strictly inside (0,{bound})',
+                'RULE')
+    plan = shared_brake.solve_plan(free['C']['x'], free['C']['v'],
+                                   free['W']['x'], free['W']['v'],
+                                   track['B'], track['H'], int(joint['shared_brake']))
+    require(plan is not None,
+            'shared_brake: no six-tick allocation table stops both bodies strictly inside stroke',
+            'RULE')
+    return plan
+
+
+def attach_shared_plan(state):
+    """Solve the canonical table from the booked state and store it.
+
+    The table is saved inside the joint state together with the current
+    fault generation; later ``advance`` calls redeem exactly one row.
+    """
+    joint = state['joint']
+    schedule = shared_brake.solve_state(state)
+    require(schedule is not None,
+            'shared_brake: booked state has no feasible allocation table', 'RULE')
+    joint['shared_plan'] = shared_brake.make_plan(state, schedule, joint['generation'])
+    return joint['shared_plan']
+
+
+def shared_trip(state):
+    """Manual trip in a shared-brake scene: latch and select the table."""
+    lock(state)
+    joint = state['joint']
+    result = dict(reasons=[dict(code='MANUAL')],
+                  actual={s: dict(b) for s, b in state['bodies'].items()})
+    if any(body['v'] != 0 for body in state['bodies'].values()):
+        attach_shared_plan(state)
+        result['shared_brake'] = shared_brake.plan_view(joint['shared_plan'])
+    else:
+        joint['shared_plan'] = None
+    return result
+
+
+def shared_advance(state):
+    """Redeem the next row of the persisted shared-brake table."""
+    joint = state['joint']
+    plan = joint.get('shared_plan')
+    require(isinstance(plan, dict) and plan.get('schedule'),
+            'shared_brake: no saved allocation table for the active fault generation',
+            'PRECONDITION')
+    index = int(plan['next'])
+    schedule = plan['schedule']
+    require(index < len(schedule), 'shared_brake: allocation table has no remaining tick',
+            'PRECONDITION')
+    k_c, k_w = int(schedule[index][0]), int(schedule[index][1])
+    # The ordinary joint motion path realizes the tier candidates through
+    # bodies.realize and feeds the real displacements to rope.feedback with
+    # zero delivered rope during braking.
+    result = motion(state, {}, False, joint=True, gears={'C': k_c, 'W': k_w})
+    plan['next'] = index + 1
+    result['shared_brake'] = shared_brake.plan_view(plan, executed=(index, k_c, k_w))
+    return result
 
 
 def maintenance(op, state, data, version):
@@ -134,7 +226,7 @@ def maintenance(op, state, data, version):
     allowed(credential is not None, 'probe credential required')
     allowed(credential['generation'] == joint['generation'], 'credential generation mismatch')
     allowed(credential['version'] == version-1, 'credential version is stale')
-    joint.update(status='RUNNING', active=False, credential=None)
+    joint.update(status='RUNNING', active=False, credential=None, shared_plan=None)
     state['latch']['latched'] = False
     return dict(before='HELD', after='RUNNING', consumed=credential)
 
@@ -170,11 +262,31 @@ def apply(mode, op, state, data, version):
     joint = state['joint']
     needed = 'RUNNING' if op in ('step', 'trip') else 'BRAKING' if op == 'advance' else 'HELD'
     allowed(joint['status'] == needed, f'{op} requires {needed}, current {joint["status"]}')
-    if op in ('step', 'advance'):
-        result = motion(state, data, op == 'step', joint=True)
+    shared = shared_enabled(state)
+    if op == 'step':
+        if shared:
+            # Reject the whole report before booking when either the drive
+            # candidate leaves the stroke or no shared table can finish.
+            shared_precheck_step(state, data)
+            result = motion(state, data, True, joint=True)
+            if joint['active']:
+                # The drive candidate triggered the original overspeed
+                # protection: select and save the same shared flow now.
+                attach_shared_plan(state)
+                result['shared_brake'] = shared_brake.plan_view(joint['shared_plan'])
+        else:
+            result = motion(state, data, True, joint=True)
+    elif op == 'advance':
+        if shared:
+            result = shared_advance(state)
+        else:
+            result = motion(state, data, False, joint=True)
     elif op == 'trip':
-        lock(state)
-        result = dict(reasons=[dict(code='MANUAL')], actual={s: dict(b) for s, b in state['bodies'].items()})
+        if shared:
+            result = shared_trip(state)
+        else:
+            lock(state)
+            result = dict(reasons=[dict(code='MANUAL')], actual={s: dict(b) for s, b in state['bodies'].items()})
     else:
         result = dict(maintenance(op, state, data, version), reasons=[])
     return dict(result, status=joint['status'], generation=joint['generation'], needs_reindex=joint['needs_reindex'])
